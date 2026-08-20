@@ -51,10 +51,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleQuickDemoLogin = (demoEmail: string) => {
-    setEmail(demoEmail);
-    setPassword('Password123!');
-  };
 
   return (
     <div
@@ -125,82 +121,6 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          {/* Quick Demo Accounts */}
-          <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border-subtle)' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block', marginBottom: '0.625rem' }}>
-              Quick Demo Logins (Click to autofill)
-            </span>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-              <button
-                type="button"
-                onClick={() => handleQuickDemoLogin('admin@gracecommunity.org')}
-                style={{
-                  padding: '0.5rem',
-                  fontSize: '0.75rem',
-                  borderRadius: 'var(--radius-sm)',
-                  backgroundColor: 'var(--bg-subtle)',
-                  border: '1px solid var(--border-subtle)',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-                className="hover:border-[var(--brand-primary)]"
-              >
-                👑 Super Admin
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickDemoLogin('pastor.john@gracecommunity.org')}
-                style={{
-                  padding: '0.5rem',
-                  fontSize: '0.75rem',
-                  borderRadius: 'var(--radius-sm)',
-                  backgroundColor: 'var(--bg-subtle)',
-                  border: '1px solid var(--border-subtle)',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-                className="hover:border-[var(--brand-primary)]"
-              >
-                📖 Senior Pastor
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickDemoLogin('finance@gracecommunity.org')}
-                style={{
-                  padding: '0.5rem',
-                  fontSize: '0.75rem',
-                  borderRadius: 'var(--radius-sm)',
-                  backgroundColor: 'var(--bg-subtle)',
-                  border: '1px solid var(--border-subtle)',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-                className="hover:border-[var(--brand-primary)]"
-              >
-                💳 Finance Admin
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickDemoLogin('james.miller@gracecommunity.org')}
-                style={{
-                  padding: '0.5rem',
-                  fontSize: '0.75rem',
-                  borderRadius: 'var(--radius-sm)',
-                  backgroundColor: 'var(--bg-subtle)',
-                  border: '1px solid var(--border-subtle)',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-                className="hover:border-[var(--brand-primary)]"
-              >
-                👤 Church Member
-              </button>
-            </div>
-          </div>
         </Card>
 
         <p style={{ textAlign: 'center', fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '1.5rem' }}>

@@ -9,28 +9,22 @@ import { ShieldCheck, Heart, Sparkles, Church, Users, BookOpen } from 'lucide-re
 export default function AboutPage() {
   const leaders = [
     {
-      name: 'Pastor Johnathan Hayes',
+      name: 'Dr. Leonard',
       role: 'Senior Pastor',
-      bio: 'Pastor John has served in ministry for over 22 years with a heart for expository biblical preaching and pastoral discipleship.',
-      photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
+      bio: 'Dr. Leonard serves the church with dedication, biblical teaching, pastoral leadership, and spiritual guidance.',
+      photo: '/images/leaders/dr-leonard.jpg',
     },
     {
-      name: 'Sarah Jenkins',
-      role: 'Church Operations & Administration',
-      bio: 'Sarah oversees church administration, member engagement, and community outreach operations.',
-      photo: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=300&auto=format&fit=crop&q=80',
+      name: 'Eng. Maurus',
+      role: 'Technology & Systems Director',
+      bio: 'Eng. Maurus supports the church through technology, digital systems, innovation, and technical development.',
+      photo: '/images/leaders/eng-maurus.jpg',
     },
     {
-      name: 'Mark Robertson',
-      role: 'Finance & Stewardship Director',
-      bio: 'Mark leads our stewardship ministry ensuring financial transparency, missions funding, and church expansion.',
-      photo: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80',
-    },
-    {
-      name: 'Rachel Green',
-      role: 'Media Arts & Livestream Director',
-      bio: 'Rachel leads the audio-visual production, livestream broadcast, and digital communications.',
-      photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80',
+      name: 'Miss Asmaa',
+      role: 'Church Administration & Ministry',
+      bio: 'Miss Asmaa supports church administration, member engagement, ministry activities, and community services.',
+      photo: '/images/leaders/miss-asmaa.jpg',
     },
   ];
 

@@ -15,7 +15,6 @@ import {
   HelpCircle,
   LogOut,
   Church,
-  Shield,
   Layers,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -135,23 +134,7 @@ export const MemberSidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }>
           gap: '0.25rem',
         }}
       >
-        <Link
-          href="/admin"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.75rem',
-            padding: '0.625rem 0.875rem',
-            borderRadius: 'var(--radius-md)',
-            fontSize: '0.8125rem',
-            fontWeight: 600,
-            color: 'var(--brand-accent)',
-          }}
-          className="hover:bg-[var(--bg-subtle)]"
-        >
-          <Shield size={16} />
-          <span>Switch to Admin</span>
-        </Link>
+
         <button
           onClick={async () => {
             await fetch('/api/auth/logout', { method: 'POST' });

@@ -192,46 +192,19 @@ async function main() {
   const superAdminUser = await prisma.user.create({
     data: {
       churchId: church.id,
-      email: 'admin@gracecommunity.org',
+      email: 'dr.leonard@b1church.org',
       passwordHash,
-      firstName: 'David',
-      lastName: 'Vance',
+      firstName: 'Dr. Leonard',
+      lastName: 'Senior Pastor',
       phone: '+1 (555) 100-0001',
-      avatarUrl: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80',
+      avatarUrl: '/images/leaders/dr-leonard.jpg',
     },
   });
   await prisma.userRole.create({
     data: { userId: superAdminUser.id, roleId: roleEntities['SUPER_ADMIN'].id },
   });
-
-  const churchAdminUser = await prisma.user.create({
-    data: {
-      churchId: church.id,
-      email: 'churchadmin@gracecommunity.org',
-      passwordHash,
-      firstName: 'Sarah',
-      lastName: 'Jenkins',
-      phone: '+1 (555) 100-0002',
-      avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
-    },
-  });
   await prisma.userRole.create({
-    data: { userId: churchAdminUser.id, roleId: roleEntities['CHURCH_ADMIN'].id },
-  });
-
-  const pastorUser = await prisma.user.create({
-    data: {
-      churchId: church.id,
-      email: 'pastor.john@gracecommunity.org',
-      passwordHash,
-      firstName: 'Johnathan',
-      lastName: 'Hayes',
-      phone: '+1 (555) 100-0003',
-      avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-    },
-  });
-  await prisma.userRole.create({
-    data: { userId: pastorUser.id, roleId: roleEntities['PASTOR'].id },
+    data: { userId: superAdminUser.id, roleId: roleEntities['PASTOR'].id },
   });
 
   const financeUser = await prisma.user.create({
@@ -265,32 +238,28 @@ async function main() {
   });
 
   // 6. Create Members & Families
-  // Member profile for Pastor John
+  // Member profile for Dr. Leonard (Senior Pastor & Super Admin)
   const pastorMember = await prisma.member.create({
     data: {
       churchId: church.id,
       campusId: mainCampus.id,
-      userId: pastorUser.id,
+      userId: superAdminUser.id,
       memberNumber: 'MEM-00001',
-      firstName: 'Johnathan',
-      lastName: 'Hayes',
-      email: 'pastor.john@gracecommunity.org',
-      phone: '+1 (555) 100-0003',
+      firstName: 'Dr. Leonard',
+      lastName: 'Senior Pastor',
+      email: 'dr.leonard@b1church.org',
+      phone: '+1 (555) 100-0001',
       gender: 'MALE',
       dateOfBirth: new Date('1978-04-12'),
       maritalStatus: 'MARRIED',
-      address: '742 Evergreen Terrace',
+      address: '742 Faith Boulevard',
       city: 'Springfield',
       state: 'IL',
       postalCode: '62704',
       membershipStatus: 'ACTIVE',
       membershipDate: new Date('2015-01-10'),
       baptismStatus: 'YES',
-      baptismDate: new Date('1994-06-15'),
-      emergencyContactName: 'Eleanor Hayes',
-      emergencyContactPhone: '+1 (555) 100-0010',
-      emergencyContactRelation: 'Spouse',
-      profilePictureUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+      profilePictureUrl: '/images/leaders/dr-leonard.jpg',
     },
   });
 
