@@ -1,0 +1,235 @@
+export const PERMISSIONS = {
+  // Member Management
+  MEMBERS_VIEW: 'members.view',
+  MEMBERS_CREATE: 'members.create',
+  MEMBERS_EDIT: 'members.edit',
+  MEMBERS_DELETE: 'members.delete',
+  MEMBERS_EXPORT: 'members.export',
+
+  // Directory
+  DIRECTORY_VIEW: 'directory.view',
+  DIRECTORY_MANAGE: 'directory.manage',
+
+  // Attendance & Checkin
+  ATTENDANCE_VIEW: 'attendance.view',
+  ATTENDANCE_CREATE: 'attendance.create',
+  ATTENDANCE_MANAGE: 'attendance.manage',
+  CHECKIN_OPERATE: 'checkin.operate',
+
+  // Giving & Financials
+  GIVING_VIEW: 'giving.view',
+  GIVING_CREATE: 'giving.create',
+  GIVING_MANAGE: 'giving.manage',
+  GIVING_REFUND: 'giving.refund',
+  GIVING_EXPORT: 'giving.export',
+
+  // Events
+  EVENTS_VIEW: 'events.view',
+  EVENTS_CREATE: 'events.create',
+  EVENTS_EDIT: 'events.edit',
+  EVENTS_DELETE: 'events.delete',
+  EVENTS_REGISTRATIONS_MANAGE: 'events.registrations.manage',
+
+  // Sermons & Media
+  SERMONS_VIEW: 'sermons.view',
+  SERMONS_CREATE: 'sermons.create',
+  SERMONS_EDIT: 'sermons.edit',
+  SERMONS_DELETE: 'sermons.delete',
+  LIVESTREAM_MANAGE: 'livestream.manage',
+
+  // Groups & Ministries
+  GROUPS_VIEW: 'groups.view',
+  GROUPS_MANAGE: 'groups.manage',
+  MINISTRIES_VIEW: 'ministries.view',
+  MINISTRIES_MANAGE: 'ministries.manage',
+
+  // Prayer Requests
+  PRAYER_VIEW: 'prayer.view',
+  PRAYER_MANAGE: 'prayer.manage',
+
+  // Announcements & Notifications
+  ANNOUNCEMENTS_VIEW: 'announcements.view',
+  ANNOUNCEMENTS_CREATE: 'announcements.create',
+  ANNOUNCEMENTS_MANAGE: 'announcements.manage',
+
+  // Volunteers & Children
+  VOLUNTEERS_VIEW: 'volunteers.view',
+  VOLUNTEERS_MANAGE: 'volunteers.manage',
+  CHILDREN_VIEW: 'children.view',
+  CHILDREN_MANAGE: 'children.manage',
+
+  // Website Builder
+  WEBSITE_VIEW: 'website.view',
+  WEBSITE_CREATE: 'website.create',
+  WEBSITE_EDIT: 'website.edit',
+  WEBSITE_PUBLISH: 'website.publish',
+
+  // Reports
+  REPORTS_VIEW: 'reports.view',
+  REPORTS_EXPORT: 'reports.export',
+
+  // System & Users
+  USERS_MANAGE: 'users.manage',
+  ROLES_MANAGE: 'roles.manage',
+  SETTINGS_MANAGE: 'settings.manage',
+  AUDIT_VIEW: 'audit.view',
+} as const;
+
+export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+
+export const SYSTEM_ROLES = {
+  SUPER_ADMIN: 'SUPER_ADMIN',
+  CHURCH_ADMIN: 'CHURCH_ADMIN',
+  PASTOR: 'PASTOR',
+  STAFF: 'STAFF',
+  MINISTRY_LEADER: 'MINISTRY_LEADER',
+  GROUP_LEADER: 'GROUP_LEADER',
+  FINANCE_ADMIN: 'FINANCE_ADMIN',
+  CHECKIN_OPERATOR: 'CHECKIN_OPERATOR',
+  MEDIA_ADMIN: 'MEDIA_ADMIN',
+  VOLUNTEER_COORDINATOR: 'VOLUNTEER_COORDINATOR',
+  MEMBER: 'MEMBER',
+  GUEST: 'GUEST',
+} as const;
+
+export type SystemRole = (typeof SYSTEM_ROLES)[keyof typeof SYSTEM_ROLES];
+
+// Default permission mapping per role
+export const ROLE_DEFAULT_PERMISSIONS: Record<SystemRole, PermissionCode[]> = {
+  SUPER_ADMIN: Object.values(PERMISSIONS),
+  CHURCH_ADMIN: Object.values(PERMISSIONS).filter((p) => p !== 'super_admin.only' as any),
+  PASTOR: [
+    PERMISSIONS.MEMBERS_VIEW,
+    PERMISSIONS.MEMBERS_CREATE,
+    PERMISSIONS.MEMBERS_EDIT,
+    PERMISSIONS.DIRECTORY_VIEW,
+    PERMISSIONS.ATTENDANCE_VIEW,
+    PERMISSIONS.ATTENDANCE_CREATE,
+    PERMISSIONS.ATTENDANCE_MANAGE,
+    PERMISSIONS.EVENTS_VIEW,
+    PERMISSIONS.EVENTS_CREATE,
+    PERMISSIONS.EVENTS_EDIT,
+    PERMISSIONS.SERMONS_VIEW,
+    PERMISSIONS.SERMONS_CREATE,
+    PERMISSIONS.SERMONS_EDIT,
+    PERMISSIONS.LIVESTREAM_MANAGE,
+    PERMISSIONS.GROUPS_VIEW,
+    PERMISSIONS.GROUPS_MANAGE,
+    PERMISSIONS.MINISTRIES_VIEW,
+    PERMISSIONS.MINISTRIES_MANAGE,
+    PERMISSIONS.PRAYER_VIEW,
+    PERMISSIONS.PRAYER_MANAGE,
+    PERMISSIONS.ANNOUNCEMENTS_VIEW,
+    PERMISSIONS.ANNOUNCEMENTS_CREATE,
+    PERMISSIONS.ANNOUNCEMENTS_MANAGE,
+    PERMISSIONS.VOLUNTEERS_VIEW,
+    PERMISSIONS.CHILDREN_VIEW,
+    PERMISSIONS.REPORTS_VIEW,
+  ],
+  STAFF: [
+    PERMISSIONS.MEMBERS_VIEW,
+    PERMISSIONS.MEMBERS_CREATE,
+    PERMISSIONS.MEMBERS_EDIT,
+    PERMISSIONS.DIRECTORY_VIEW,
+    PERMISSIONS.ATTENDANCE_VIEW,
+    PERMISSIONS.ATTENDANCE_CREATE,
+    PERMISSIONS.EVENTS_VIEW,
+    PERMISSIONS.EVENTS_CREATE,
+    PERMISSIONS.EVENTS_EDIT,
+    PERMISSIONS.SERMONS_VIEW,
+    PERMISSIONS.GROUPS_VIEW,
+    PERMISSIONS.MINISTRIES_VIEW,
+    PERMISSIONS.PRAYER_VIEW,
+    PERMISSIONS.ANNOUNCEMENTS_VIEW,
+    PERMISSIONS.ANNOUNCEMENTS_CREATE,
+    PERMISSIONS.VOLUNTEERS_VIEW,
+    PERMISSIONS.CHILDREN_VIEW,
+  ],
+  FINANCE_ADMIN: [
+    PERMISSIONS.GIVING_VIEW,
+    PERMISSIONS.GIVING_CREATE,
+    PERMISSIONS.GIVING_MANAGE,
+    PERMISSIONS.GIVING_REFUND,
+    PERMISSIONS.GIVING_EXPORT,
+    PERMISSIONS.MEMBERS_VIEW,
+    PERMISSIONS.REPORTS_VIEW,
+    PERMISSIONS.REPORTS_EXPORT,
+  ],
+  MEDIA_ADMIN: [
+    PERMISSIONS.SERMONS_VIEW,
+    PERMISSIONS.SERMONS_CREATE,
+    PERMISSIONS.SERMONS_EDIT,
+    PERMISSIONS.SERMONS_DELETE,
+    PERMISSIONS.LIVESTREAM_MANAGE,
+    PERMISSIONS.WEBSITE_VIEW,
+    PERMISSIONS.WEBSITE_CREATE,
+    PERMISSIONS.WEBSITE_EDIT,
+    PERMISSIONS.WEBSITE_PUBLISH,
+  ],
+  CHECKIN_OPERATOR: [
+    PERMISSIONS.ATTENDANCE_VIEW,
+    PERMISSIONS.ATTENDANCE_CREATE,
+    PERMISSIONS.CHECKIN_OPERATE,
+    PERMISSIONS.CHILDREN_VIEW,
+    PERMISSIONS.CHILDREN_MANAGE,
+    PERMISSIONS.MEMBERS_VIEW,
+  ],
+  MINISTRY_LEADER: [
+    PERMISSIONS.MINISTRIES_VIEW,
+    PERMISSIONS.MINISTRIES_MANAGE,
+    PERMISSIONS.MEMBERS_VIEW,
+    PERMISSIONS.EVENTS_VIEW,
+    PERMISSIONS.EVENTS_CREATE,
+    PERMISSIONS.VOLUNTEERS_VIEW,
+    PERMISSIONS.VOLUNTEERS_MANAGE,
+  ],
+  GROUP_LEADER: [
+    PERMISSIONS.GROUPS_VIEW,
+    PERMISSIONS.GROUPS_MANAGE,
+    PERMISSIONS.MEMBERS_VIEW,
+    PERMISSIONS.PRAYER_VIEW,
+  ],
+  VOLUNTEER_COORDINATOR: [
+    PERMISSIONS.VOLUNTEERS_VIEW,
+    PERMISSIONS.VOLUNTEERS_MANAGE,
+    PERMISSIONS.MEMBERS_VIEW,
+    PERMISSIONS.EVENTS_VIEW,
+  ],
+  MEMBER: [
+    PERMISSIONS.DIRECTORY_VIEW,
+    PERMISSIONS.EVENTS_VIEW,
+    PERMISSIONS.SERMONS_VIEW,
+    PERMISSIONS.GROUPS_VIEW,
+    PERMISSIONS.MINISTRIES_VIEW,
+    PERMISSIONS.PRAYER_VIEW,
+    PERMISSIONS.ANNOUNCEMENTS_VIEW,
+    PERMISSIONS.GIVING_CREATE,
+  ],
+  GUEST: [
+    PERMISSIONS.EVENTS_VIEW,
+    PERMISSIONS.SERMONS_VIEW,
+    PERMISSIONS.GIVING_CREATE,
+    PERMISSIONS.PRAYER_VIEW,
+  ],
+};
+
+export function hasPermission(
+  userRoles: string[],
+  userExplicitPermissions: string[] | undefined,
+  requiredPermission: PermissionCode
+): boolean {
+  if (userRoles.includes(SYSTEM_ROLES.SUPER_ADMIN)) return true;
+
+  if (userExplicitPermissions && userExplicitPermissions.includes(requiredPermission)) {
+    return true;
+  }
+
+  for (const role of userRoles) {
+    const rolePerms = ROLE_DEFAULT_PERMISSIONS[role as SystemRole];
+    if (rolePerms && rolePerms.includes(requiredPermission)) {
+      return true;
+    }
+  }
+
+  return false;
+}

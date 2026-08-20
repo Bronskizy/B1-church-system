@@ -1,0 +1,814 @@
+// Prisma Schema for B1 Church Management System
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------
+// MULTI-TENANT & CORE ORGANIZATION
+// ----------------------------------------------------
+
+model Church {
+  id              String           @id @default(cuid())
+  name            String
+  subdomain       String           @unique
+  logoUrl         String?
+  motto           String?
+  address         String?
+  phone           String?
+  email           String?
+  website         String?
+  currency        String           @default("USD")
+  timezone        String           @default("UTC")
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  campuses        Campus[]
+  users           User[]
+  members         Member[]
+  families        Family[]
+  services        Service[]
+  attendance      AttendanceSession[]
+  givingFunds     GivingFund[]
+  donations       Donation[]
+  recurringGifts  RecurringDonation[]
+  events          Event[]
+  sermons         Sermon[]
+  sermonSeries    SermonSeries[]
+  livestreams     Livestream[]
+  groups          Group[]
+  ministries      Ministry[]
+  prayerRequests  PrayerRequest[]
+  announcements   Announcement[]
+  websitePages    WebsitePage[]
+  siteSettings    SiteSetting[]
+  auditLogs       AuditLog[]
+  volunteerAssocs VolunteerAssignment[]
+}
+
+model Campus {
+  id          String   @id @default(cuid())
+  churchId    String
+  name        String
+  address     String?
+  phone       String?
+  isMain      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  church      Church   @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  services    Service[]
+  members     Member[]
+  events      Event[]
+  attendance  AttendanceSession[]
+}
+
+// ----------------------------------------------------
+// RBAC & USERS
+// ----------------------------------------------------
+
+model User {
+  id                   String      @id @default(cuid())
+  churchId             String
+  email                String      @unique
+  passwordHash         String
+  firstName            String
+  lastName             String
+  phone                String?
+  avatarUrl            String?
+  isActive             Boolean     @default(true)
+  isEmailVerified      Boolean     @default(true)
+  resetToken           String?
+  resetTokenExpiresAt  DateTime?
+  lastLoginAt          DateTime?
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+
+  church               Church      @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  memberProfile        Member?
+  roles                UserRole[]
+  notifications        Notification[]
+  sentMessages         Message[]
+  conversations        ConversationMember[]
+  auditLogs            AuditLog[]
+  prayerInteractions   PrayerInteraction[]
+  recordedSessions     AttendanceSession[]
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  displayName String
+  description String?
+  isSystem    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  users       UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  code        String           @unique
+  displayName String
+  module      String
+  description String?
+  createdAt   DateTime         @default(now())
+
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  id           String     @id @default(cuid())
+  roleId       String
+  permissionId String
+
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+}
+
+model UserRole {
+  id        String   @id @default(cuid())
+  userId    String
+  roleId    String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+}
+
+// ----------------------------------------------------
+// MEMBERS & FAMILIES
+// ----------------------------------------------------
+
+model Member {
+  id                       String               @id @default(cuid())
+  churchId                 String
+  campusId                 String?
+  userId                   String?              @unique
+  memberNumber             String               @unique
+  firstName                String
+  lastName                 String
+  middleName               String?
+  email                    String?
+  phone                    String?
+  gender                   String?              // MALE, FEMALE, OTHER
+  dateOfBirth              DateTime?
+  maritalStatus            String?              // SINGLE, MARRIED, DIVORCED, WIDOWED
+  address                  String?
+  city                     String?
+  state                    String?
+  postalCode               String?
+  country                  String?
+  profilePictureUrl        String?
+  membershipStatus         String               @default("ACTIVE") // ACTIVE, INACTIVE, PROSPECT, ARCHIVED
+  membershipDate           DateTime?
+  baptismStatus            String               @default("NO") // YES, NO, PENDING
+  baptismDate              DateTime?
+  emergencyContactName     String?
+  emergencyContactPhone    String?
+  emergencyContactRelation String?
+  
+  // Privacy settings for public/member directory
+  isDirectoryVisible       Boolean              @default(true)
+  showEmailInDirectory     Boolean              @default(true)
+  showPhoneInDirectory     Boolean              @default(true)
+  showAddressInDirectory   Boolean              @default(false)
+  
+  notes                    String?
+  isArchived               Boolean              @default(false)
+  createdAt                DateTime             @default(now())
+  updatedAt                DateTime             @updatedAt
+
+  church                   Church               @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  campus                   Campus?              @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  user                     User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  familyMemberships        FamilyMember[]
+  attendanceRecords        AttendanceRecord[]
+  checkinSessions          CheckinSession[]
+  childProfile             ChildProfile?
+  donations                Donation[]
+  recurringDonations       RecurringDonation[]
+  eventRegistrations       EventRegistration[]
+  groupMemberships         GroupMember[]
+  ministryMemberships      MinistryMember[]
+  ledGroups                Group[]
+  ledMinistries            Ministry[]
+  prayerRequests           PrayerRequest[]
+  volunteerProfile         VolunteerProfile?
+  volunteerAssignments     VolunteerAssignment[]
+}
+
+model Family {
+  id          String         @id @default(cuid())
+  churchId    String
+  name        String
+  address     String?
+  notes       String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  church      Church         @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  members     FamilyMember[]
+  checkins    CheckinSession[]
+}
+
+model FamilyMember {
+  id               String   @id @default(cuid())
+  familyId         String
+  memberId         String
+  roleInFamily     String   @default("MEMBER") // HEAD, SPOUSE, CHILD, OTHER
+  isPrimaryContact Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  family           Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  member           Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, memberId])
+}
+
+// ----------------------------------------------------
+// ATTENDANCE & CHECK-IN
+// ----------------------------------------------------
+
+model Service {
+  id          String              @id @default(cuid())
+  churchId    String
+  campusId    String?
+  name        String
+  description String?
+  dayOfWeek   String              // SUNDAY, WEDNESDAY, SATURDAY, etc.
+  time        String              // e.g. "09:00 AM"
+  isActive    Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  church      Church              @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  campus      Campus?             @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  sessions    AttendanceSession[]
+  checkins    CheckinSession[]
+}
+
+model AttendanceSession {
+  id               String             @id @default(cuid())
+  churchId         String
+  campusId         String?
+  serviceId        String
+  sessionDate      DateTime
+  topic            String?
+  notes            String?
+  totalCount       Int                @default(0)
+  adultCount       Int                @default(0)
+  childCount       Int                @default(0)
+  visitorCount     Int                @default(0)
+  recordedByUserId String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  church           Church             @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  campus           Campus?            @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  service          Service            @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  recordedBy       User?              @relation(fields: [recordedByUserId], references: [id], onDelete: SetNull)
+  records          AttendanceRecord[]
+}
+
+model AttendanceRecord {
+  id            String            @id @default(cuid())
+  sessionId     String
+  memberId      String?
+  visitorName   String?
+  visitorPhone  String?
+  status        String            @default("PRESENT") // PRESENT, ABSENT, EXCUSED
+  checkinMethod String            @default("MANUAL")  // MANUAL, SELF_KIOSK, QR_SCAN
+  checkedInAt   DateTime          @default(now())
+
+  session       AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  member        Member?           @relation(fields: [memberId], references: [id], onDelete: SetNull)
+}
+
+model CheckinSession {
+  id           String    @id @default(cuid())
+  churchId     String
+  serviceId    String
+  familyId     String?
+  memberId     String
+  securityCode String    // e.g. "B1-892" for child safety verification
+  isChild      Boolean   @default(false)
+  pickupCode   String?
+  classroom    String?   // e.g. "Toddlers Room A", "Nursery", "Pre-K"
+  status       String    @default("ACTIVE") // ACTIVE, CHECKED_OUT
+  checkedOutAt DateTime?
+  checkedOutBy String?
+  createdAt    DateTime  @default(now())
+
+  service      Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  family       Family?   @relation(fields: [familyId], references: [id], onDelete: SetNull)
+  member       Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+}
+
+model ChildProfile {
+  id                String             @id @default(cuid())
+  memberId          String             @unique
+  medicalNotes      String?
+  allergyNotes      String?
+  specialNeeds      String?
+  isCheckedIn       Boolean            @default(false)
+  activePickupCode  String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  member            Member             @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  authorizedPickups AuthorizedPickup[]
+}
+
+model AuthorizedPickup {
+  id             String       @id @default(cuid())
+  childProfileId String
+  name           String
+  phone          String
+  relationship   String
+  photoUrl       String?
+  isEmergency    Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  childProfile   ChildProfile @relation(fields: [childProfileId], references: [id], onDelete: Cascade)
+}
+
+// ----------------------------------------------------
+// GIVING & FINANCIALS
+// ----------------------------------------------------
+
+model GivingFund {
+  id               String              @id @default(cuid())
+  churchId         String
+  name             String
+  code             String
+  description      String?
+  targetAmount     Float?
+  isActive         Boolean             @default(true)
+  isTaxDeductible  Boolean             @default(true)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  church           Church              @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  donations        Donation[]
+  recurringDonations RecurringDonation[]
+}
+
+model Donation {
+  id                  String             @id @default(cuid())
+  churchId            String
+  fundId              String
+  memberId            String?
+  guestName           String?
+  guestEmail          String?
+  guestPhone          String?
+  amount              Float
+  currency            String             @default("USD")
+  paymentMethod       String             // CARD, PAYPAL, MPESA, TIGO_PESA, AIRTEL_MONEY, CASH, CHECK, BANK
+  paymentGateway      String             // STRIPE, PAYPAL, MOBILE_MONEY, MANUAL
+  transactionRef      String             @unique
+  status              String             @default("COMPLETED") // PENDING, COMPLETED, FAILED, REFUNDED
+  isAnonymous         Boolean            @default(false)
+  isRecurring         Boolean            @default(false)
+  recurringDonationId String?
+  receiptNumber       String             @unique
+  notes               String?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  church              Church             @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  fund                GivingFund         @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  member              Member?            @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  recurringDonation   RecurringDonation? @relation(fields: [recurringDonationId], references: [id], onDelete: SetNull)
+}
+
+model RecurringDonation {
+  id                    String      @id @default(cuid())
+  churchId              String
+  fundId                String
+  memberId              String
+  amount                Float
+  currency              String      @default("USD")
+  frequency             String      // WEEKLY, BIWEEKLY, MONTHLY, ANNUAL
+  status                String      @default("ACTIVE") // ACTIVE, PAUSED, CANCELLED
+  nextChargeDate        DateTime
+  paymentMethod         String
+  gatewaySubscriptionId String?
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  church                Church      @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  fund                  GivingFund  @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  member                Member      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  donations             Donation[]
+}
+
+// ----------------------------------------------------
+// EVENTS & REGISTRATIONS
+// ----------------------------------------------------
+
+model Event {
+  id                   String              @id @default(cuid())
+  churchId             String
+  campusId             String?
+  title                String
+  slug                 String
+  description          String
+  bannerUrl            String?
+  location             String
+  category             String              @default("WORSHIP") // WORSHIP, FELLOWSHIP, YOUTH, OUTREACH, CONFERENCE
+  startDate            DateTime
+  endDate              DateTime
+  registrationRequired Boolean             @default(false)
+  maxCapacity          Int?
+  currentRegistrations Int                 @default(0)
+  price                Float               @default(0)
+  organizerName        String?
+  organizerEmail       String?
+  isPublished          Boolean             @default(true)
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  church               Church              @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  campus               Campus?             @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  registrations        EventRegistration[]
+  volunteerAssignments VolunteerAssignment[]
+
+  @@unique([churchId, slug])
+}
+
+model EventRegistration {
+  id            String    @id @default(cuid())
+  eventId       String
+  memberId      String?
+  guestName     String?
+  guestEmail    String?
+  guestPhone    String?
+  ticketCode    String    @unique
+  ticketsCount  Int       @default(1)
+  totalPaid     Float     @default(0)
+  paymentStatus String    @default("FREE") // FREE, PENDING, PAID, REFUNDED
+  status        String    @default("CONFIRMED") // CONFIRMED, WAITLISTED, CANCELLED
+  checkedIn     Boolean   @default(false)
+  checkedInAt   DateTime?
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  event         Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  member        Member?   @relation(fields: [memberId], references: [id], onDelete: SetNull)
+}
+
+// ----------------------------------------------------
+// SERMONS, MEDIA & LIVESTREAM
+// ----------------------------------------------------
+
+model SermonSeries {
+  id            String   @id @default(cuid())
+  churchId      String
+  title         String
+  description   String?
+  coverImageUrl String?
+  startDate     DateTime?
+  endDate       DateTime?
+  isArchived    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  church        Church   @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  sermons       Sermon[]
+}
+
+model Sermon {
+  id           String        @id @default(cuid())
+  churchId     String
+  seriesId     String?
+  title        String
+  speaker      String
+  scripture    String?
+  sermonDate   DateTime
+  videoUrl     String?
+  audioUrl     String?
+  thumbnailUrl String?
+  summary      String?
+  notes        String?
+  transcript   String?
+  viewsCount   Int           @default(0)
+  isPublished  Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  church       Church        @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  series       SermonSeries? @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+}
+
+model Livestream {
+  id                 String    @id @default(cuid())
+  churchId           String
+  title              String
+  platform           String    @default("YOUTUBE") // YOUTUBE, FACEBOOK, VIMEO, CUSTOM_HLS
+  streamUrl          String
+  embedCode          String?
+  thumbnailUrl       String?
+  isLive             Boolean   @default(false)
+  scheduledStartTime DateTime?
+  scheduledEndTime   DateTime?
+  viewerCount        Int       @default(0)
+  sermonNotes        String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  church             Church    @relation(fields: [churchId], references: [id], onDelete: Cascade)
+}
+
+// ----------------------------------------------------
+// GROUPS & MINISTRIES
+// ----------------------------------------------------
+
+model Group {
+  id              String        @id @default(cuid())
+  churchId        String
+  leaderMemberId  String?
+  name            String
+  category        String        @default("SMALL_GROUP") // BIBLE_STUDY, YOUTH, MEN, WOMEN, PRAYER, CHOIR, SMALL_GROUP
+  description     String?
+  meetingSchedule String?
+  location        String?
+  isOnline        Boolean       @default(false)
+  meetingUrl      String?
+  maxMembers      Int?
+  bannerUrl       String?
+  isActive        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  church          Church        @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  leader          Member?       @relation(fields: [leaderMemberId], references: [id], onDelete: SetNull)
+  members         GroupMember[]
+}
+
+model GroupMember {
+  id       String   @id @default(cuid())
+  groupId  String
+  memberId String
+  role     String   @default("MEMBER") // LEADER, CO_LEADER, MEMBER
+  joinedAt DateTime @default(now())
+
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  member   Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, memberId])
+}
+
+model Ministry {
+  id                   String                @id @default(cuid())
+  churchId             String
+  leaderMemberId       String?
+  name                 String
+  description          String?
+  bannerUrl            String?
+  schedule             String?
+  meetingLocation      String?
+  contactEmail         String?
+  isActive             Boolean               @default(true)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  church               Church                @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  leader               Member?               @relation(fields: [leaderMemberId], references: [id], onDelete: SetNull)
+  members              MinistryMember[]
+  volunteerAssignments VolunteerAssignment[]
+}
+
+model MinistryMember {
+  id         String   @id @default(cuid())
+  ministryId String
+  memberId   String
+  role       String   @default("MEMBER") // LEADER, MEMBER, VOLUNTEER
+  joinedAt   DateTime @default(now())
+
+  ministry   Ministry @relation(fields: [ministryId], references: [id], onDelete: Cascade)
+  member     Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([ministryId, memberId])
+}
+
+// ----------------------------------------------------
+// PRAYER REQUESTS
+// ----------------------------------------------------
+
+model PrayerRequest {
+  id             String              @id @default(cuid())
+  churchId       String
+  memberId       String?
+  submitterName  String?
+  submitterEmail String?
+  title          String
+  description    String
+  category       String              @default("GENERAL") // HEALING, FAMILY, FINANCIAL, GUIDANCE, THANKSGIVING, GENERAL
+  visibility     String              @default("PUBLIC")  // PUBLIC, MEMBERS_ONLY, LEADERS_ONLY
+  isAnonymous    Boolean             @default(false)
+  status         String              @default("PENDING") // PENDING, PRAYING, ANSWERED, ARCHIVED
+  prayerCount    Int                 @default(0)
+  answerNotes    String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  church         Church              @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  member         Member?             @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  interactions   PrayerInteraction[]
+}
+
+model PrayerInteraction {
+  id              String        @id @default(cuid())
+  prayerRequestId String
+  userId          String
+  createdAt       DateTime      @default(now())
+
+  prayerRequest   PrayerRequest @relation(fields: [prayerRequestId], references: [id], onDelete: Cascade)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([prayerRequestId, userId])
+}
+
+// ----------------------------------------------------
+// ANNOUNCEMENTS & NOTIFICATIONS
+// ----------------------------------------------------
+
+model Announcement {
+  id             String   @id @default(cuid())
+  churchId       String
+  title          String
+  content        String
+  imageUrl       String?
+  priority       String   @default("NORMAL") // LOW, NORMAL, HIGH, URGENT
+  targetAudience String   @default("EVERYONE") // EVERYONE, MEMBERS, YOUTH, PARENTS, STAFF
+  publishDate    DateTime @default(now())
+  expireDate     DateTime?
+  isPublished    Boolean  @default(true)
+  authorName     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  church         Church   @relation(fields: [churchId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String   @default("SYSTEM") // EVENT, GIVING, PRAYER, GROUP, SYSTEM
+  linkUrl   String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ----------------------------------------------------
+// MESSAGING
+// ----------------------------------------------------
+
+model Conversation {
+  id        String               @id @default(cuid())
+  churchId  String
+  title     String?
+  isGroup   Boolean              @default(false)
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+
+  members   ConversationMember[]
+  messages  Message[]
+}
+
+model ConversationMember {
+  id             String       @id @default(cuid())
+  conversationId String
+  userId         String
+  lastReadAt     DateTime     @default(now())
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderUserId   String
+  content        String
+  attachmentUrl  String?
+  isRead         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderUserId], references: [id], onDelete: Cascade)
+}
+
+// ----------------------------------------------------
+// VOLUNTEER MANAGEMENT
+// ----------------------------------------------------
+
+model VolunteerProfile {
+  id                     String   @id @default(cuid())
+  memberId               String   @unique
+  skills                 String?  // comma separated or JSON string
+  availabilityNotes      String?
+  preferredMinistries    String?
+  backgroundCheckStatus  String   @default("NOT_REQUIRED") // NOT_REQUIRED, PENDING, APPROVED, EXPIRED
+  backgroundCheckDate    DateTime?
+  isActive               Boolean  @default(true)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  member                 Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+}
+
+model VolunteerAssignment {
+  id            String    @id @default(cuid())
+  churchId      String
+  ministryId    String?
+  eventId       String?
+  memberId      String
+  roleTitle     String
+  scheduledDate DateTime
+  startTime     String?
+  endTime       String?
+  status        String    @default("CONFIRMED") // PENDING, CONFIRMED, DECLINED, COMPLETED
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  church        Church    @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  ministry      Ministry? @relation(fields: [ministryId], references: [id], onDelete: SetNull)
+  event         Event?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  member        Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+}
+
+// ----------------------------------------------------
+// DYNAMIC WEBSITE BUILDER
+// ----------------------------------------------------
+
+model WebsitePage {
+  id              String   @id @default(cuid())
+  churchId        String
+  title           String
+  slug            String
+  contentJson     String   // Structured JSON defining sections & elements
+  isPublished     Boolean  @default(true)
+  isHomepage      Boolean  @default(false)
+  metaTitle       String?
+  metaDescription String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  church          Church   @relation(fields: [churchId], references: [id], onDelete: Cascade)
+
+  @@unique([churchId, slug])
+}
+
+model SiteSetting {
+  id           String   @id @default(cuid())
+  churchId     String
+  settingKey   String
+  settingValue String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  church       Church   @relation(fields: [churchId], references: [id], onDelete: Cascade)
+
+  @@unique([churchId, settingKey])
+}
+
+// ----------------------------------------------------
+// AUDIT LOG
+// ----------------------------------------------------
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  churchId    String
+  userId      String?
+  userEmail   String?
+  action      String   // MEMBER_CREATED, GIVING_RECEIVED, ATTENDANCE_RECORDED, etc.
+  entity      String   // Member, Donation, Event, etc.
+  entityId    String?
+  ipAddress   String?
+  detailsJson String?
+  createdAt   DateTime @default(now())
+
+  church      Church   @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
