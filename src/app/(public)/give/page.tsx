@@ -8,15 +8,16 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/Toast';
 import { formatCurrency } from '@/lib/utils';
-import { Heart, CreditCard, ShieldCheck, CheckCircle2, Smartphone, DollarSign, Repeat, ArrowRight } from 'lucide-react';
+import { Heart, CreditCard, ShieldCheck, CheckCircle2, Smartphone, DollarSign, Repeat, Globe } from 'lucide-react';
 
 export default function GivePage() {
   const [funds, setFunds] = useState<any[]>([]);
   const [selectedFundId, setSelectedFundId] = useState('');
-  const [amount, setAmount] = useState<number | string>(100);
+  const [currency, setCurrency] = useState('TZS');
+  const [amount, setAmount] = useState<number | string>(10000);
   const [customAmount, setCustomAmount] = useState('');
   const [frequency, setFrequency] = useState('ONE_TIME');
-  const [paymentGateway, setPaymentGateway] = useState<'STRIPE' | 'PAYPAL' | 'MOBILE_MONEY'>('STRIPE');
+  const [paymentGateway, setPaymentGateway] = useState<'STRIPE' | 'PAYPAL' | 'MOBILE_MONEY'>('MOBILE_MONEY');
   const [mobileNetwork, setMobileNetwork] = useState<'MPESA' | 'TIGO_PESA' | 'AIRTEL_MONEY' | 'HALOPESA'>('MPESA');
   const [mobileNumber, setMobileNumber] = useState('');
   const [donorName, setDonorName] = useState('');
@@ -26,7 +27,23 @@ export default function GivePage() {
   const [receipt, setReceipt] = useState<any>(null);
   const toast = useToast();
 
-  const presets = [25, 50, 100, 250, 500, 1000];
+  const getPresetsForCurrency = (curr: string) => {
+    switch (curr.toUpperCase()) {
+      case 'TZS':
+        return [5000, 10000, 25000, 50000, 100000, 250000];
+      case 'KES':
+        return [250, 500, 1000, 2500, 5000, 10000];
+      case 'UGX':
+        return [10000, 25000, 50000, 100000, 250000, 500000];
+      case 'USD':
+      case 'EUR':
+      case 'GBP':
+      default:
+        return [25, 50, 100, 250, 500, 1000];
+    }
+  };
+
+  const currentPresets = getPresetsForCurrency(currency);
 
   useEffect(() => {
     fetch('/api/giving')
@@ -39,6 +56,13 @@ export default function GivePage() {
       })
       .catch(() => {});
   }, []);
+
+  const handleCurrencyChange = (newCurrency: string) => {
+    setCurrency(newCurrency);
+    const newPresets = getPresetsForCurrency(newCurrency);
+    setAmount(newPresets[1] || newPresets[0]);
+    setCustomAmount('');
+  };
 
   const handleDonate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,7 +96,7 @@ export default function GivePage() {
         body: JSON.stringify({
           fundId: selectedFundId,
           amount: finalAmount,
-          currency: 'USD',
+          currency,
           donorName: isAnonymous ? 'Anonymous' : donorName,
           donorEmail: isAnonymous ? undefined : donorEmail,
           donorPhone: mobileNumber,
@@ -143,7 +167,7 @@ export default function GivePage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '0.75rem', borderTop: '1px solid var(--border-subtle)' }}>
                   <span style={{ fontSize: '1rem', fontWeight: 700 }}>Total Amount:</span>
                   <span style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--brand-primary)' }}>
-                    {formatCurrency(receipt.donation?.amount || 0)}
+                    {formatCurrency(receipt.donation?.amount || 0, receipt.donation?.currency || currency)}
                   </span>
                 </div>
               </div>
@@ -198,25 +222,45 @@ export default function GivePage() {
                 </button>
               </div>
 
-              {/* Fund Selection */}
-              <div style={{ marginBottom: '1.25rem' }}>
-                <label style={{ fontSize: '0.875rem', fontWeight: 600, display: 'block', marginBottom: '0.5rem' }}>
-                  Select Fund *
-                </label>
-                <Select
-                  value={selectedFundId}
-                  onChange={(e) => setSelectedFundId(e.target.value)}
-                  options={funds.map((f) => ({ value: f.id, label: f.name }))}
-                />
+              {/* Currency & Fund Row */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.25rem' }}>
+                <div>
+                  <label style={{ fontSize: '0.875rem', fontWeight: 600, display: 'block', marginBottom: '0.5rem' }}>
+                    Currency *
+                  </label>
+                  <Select
+                    value={currency}
+                    onChange={(e) => handleCurrencyChange(e.target.value)}
+                    options={[
+                      { value: 'TZS', label: 'TZS - Tanzanian Shilling (TSh)' },
+                      { value: 'USD', label: 'USD - US Dollar ($)' },
+                      { value: 'KES', label: 'KES - Kenyan Shilling (KSh)' },
+                      { value: 'UGX', label: 'UGX - Ugandan Shilling (USh)' },
+                      { value: 'EUR', label: 'EUR - Euro (€)' },
+                      { value: 'GBP', label: 'GBP - British Pound (£)' },
+                    ]}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ fontSize: '0.875rem', fontWeight: 600, display: 'block', marginBottom: '0.5rem' }}>
+                    Select Fund *
+                  </label>
+                  <Select
+                    value={selectedFundId}
+                    onChange={(e) => setSelectedFundId(e.target.value)}
+                    options={funds.map((f) => ({ value: f.id, label: f.name }))}
+                  />
+                </div>
               </div>
 
               {/* Amount Preset Grid */}
               <div style={{ marginBottom: '1.5rem' }}>
                 <label style={{ fontSize: '0.875rem', fontWeight: 600, display: 'block', marginBottom: '0.5rem' }}>
-                  Gift Amount (USD) *
+                  Gift Amount ({currency}) *
                 </label>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem', marginBottom: '0.75rem' }}>
-                  {presets.map((val) => (
+                  {currentPresets.map((val) => (
                     <button
                       key={val}
                       type="button"
@@ -231,17 +275,17 @@ export default function GivePage() {
                         backgroundColor: amount === val ? 'var(--brand-primary-light)' : 'var(--bg-surface)',
                         color: amount === val ? 'var(--brand-primary)' : 'var(--text-primary)',
                         fontWeight: 700,
-                        fontSize: '1.125rem',
+                        fontSize: '1rem',
                         cursor: 'pointer',
                       }}
                     >
-                      ${val}
+                      {formatCurrency(val, currency)}
                     </button>
                   ))}
                 </div>
 
                 <Input
-                  placeholder="Or enter custom amount ($)"
+                  placeholder={`Or enter custom amount in ${currency}`}
                   type="number"
                   min="1"
                   value={customAmount}
@@ -249,7 +293,7 @@ export default function GivePage() {
                     setCustomAmount(e.target.value);
                     setAmount('CUSTOM');
                   }}
-                  leftIcon={<DollarSign size={16} />}
+                  leftIcon={<Globe size={16} />}
                 />
               </div>
 
@@ -259,6 +303,25 @@ export default function GivePage() {
                   Payment Method *
                 </label>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentGateway('MOBILE_MONEY')}
+                    style={{
+                      padding: '0.75rem',
+                      borderRadius: 'var(--radius-md)',
+                      border: paymentGateway === 'MOBILE_MONEY' ? '2px solid var(--brand-primary)' : '1px solid var(--border-subtle)',
+                      backgroundColor: paymentGateway === 'MOBILE_MONEY' ? 'var(--brand-primary-light)' : 'var(--bg-surface)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '0.25rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Smartphone size={20} color={paymentGateway === 'MOBILE_MONEY' ? 'var(--brand-primary)' : 'currentColor'} />
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700 }}>Mobile Money</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => setPaymentGateway('STRIPE')}
@@ -295,25 +358,6 @@ export default function GivePage() {
                   >
                     <DollarSign size={20} color={paymentGateway === 'PAYPAL' ? 'var(--brand-primary)' : 'currentColor'} />
                     <span style={{ fontSize: '0.75rem', fontWeight: 700 }}>PayPal</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setPaymentGateway('MOBILE_MONEY')}
-                    style={{
-                      padding: '0.75rem',
-                      borderRadius: 'var(--radius-md)',
-                      border: paymentGateway === 'MOBILE_MONEY' ? '2px solid var(--brand-primary)' : '1px solid var(--border-subtle)',
-                      backgroundColor: paymentGateway === 'MOBILE_MONEY' ? 'var(--brand-primary-light)' : 'var(--bg-surface)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: '0.25rem',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Smartphone size={20} color={paymentGateway === 'MOBILE_MONEY' ? 'var(--brand-primary)' : 'currentColor'} />
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700 }}>Mobile Money</span>
                   </button>
                 </div>
               </div>
@@ -402,7 +446,7 @@ export default function GivePage() {
                 className="w-full mt-4"
                 leftIcon={<ShieldCheck size={18} />}
               >
-                Complete Gift: {formatCurrency(amount === 'CUSTOM' ? Number(customAmount || 0) : Number(amount))}
+                Complete Transaction: {formatCurrency(amount === 'CUSTOM' ? Number(customAmount || 0) : Number(amount), currency)}
               </Button>
 
               <div style={{ textAlign: 'center', marginTop: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.375rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>

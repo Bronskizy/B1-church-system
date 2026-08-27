@@ -46,6 +46,7 @@ export const AdminSidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> 
       title: 'People & Congregation',
       items: [
         { label: 'Members & Families', href: '/admin/members', icon: Users },
+        { label: 'Pastoral Messaging', href: '/admin/messages', icon: MessageSquare },
         { label: "Children's Ministry", href: '/admin/children', icon: Baby },
         { label: 'Volunteers', href: '/admin/volunteers', icon: UserCheck },
       ],
@@ -68,7 +69,7 @@ export const AdminSidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> 
       items: [
         { label: 'Giving & Ledger', href: '/admin/giving', icon: HeartHandshake },
         { label: 'Announcements', href: '/admin/announcements', icon: Megaphone },
-        { label: 'Website Builder', href: '/admin/website', icon: Globe },
+        { label: 'Pastoral Messaging', href: '/admin/messages', icon: MessageSquare },
         { label: 'Reports & Export', href: '/admin/reports', icon: FileBarChart },
       ],
     },

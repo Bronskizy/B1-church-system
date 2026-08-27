@@ -110,7 +110,11 @@ export default function MemberDashboardPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem' }}>
         <StatCard
           title="Total Contributions"
-          value={formatCurrency(givingData?.stats?.totalGiven || 0)}
+          value={
+            givingData?.stats?.totalsByCurrency?.length > 0
+              ? givingData.stats.totalsByCurrency.map((item: any) => formatCurrency(item.totalGiven, item.currency)).join(' • ')
+              : formatCurrency(givingData?.stats?.totalGiven || 0)
+          }
           icon={<HeartHandshake size={20} />}
           subtitle="Tax-deductible gifts recorded"
         />
@@ -208,7 +212,7 @@ export default function MemberDashboardPage() {
                     </span>
                   </div>
                   <strong style={{ fontSize: '1rem', color: 'var(--brand-primary)' }}>
-                    {formatCurrency(don.amount)}
+                    {formatCurrency(don.amount, don.currency)}
                   </strong>
                 </div>
               ))}

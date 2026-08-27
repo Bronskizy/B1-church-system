@@ -48,7 +48,11 @@ export default function MemberGivingPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.25rem' }}>
         <StatCard
           title="Total Contributions (YTD)"
-          value={formatCurrency(givingData?.stats?.totalGiven || 0)}
+          value={
+            givingData?.stats?.totalsByCurrency?.length > 0
+              ? givingData.stats.totalsByCurrency.map((item: any) => formatCurrency(item.totalGiven, item.currency)).join(' • ')
+              : formatCurrency(givingData?.stats?.totalGiven || 0)
+          }
           icon={<HeartHandshake size={20} />}
           subtitle="Tax-deductible total"
         />
@@ -92,7 +96,7 @@ export default function MemberGivingPage() {
                     </Badge>
                   </td>
                   <td style={{ padding: '1rem', textAlign: 'right', fontWeight: 800, color: 'var(--brand-primary)', fontSize: '1rem' }}>
-                    {formatCurrency(don.amount)}
+                    {formatCurrency(don.amount, don.currency)}
                   </td>
                 </tr>
               ))}

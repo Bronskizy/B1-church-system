@@ -4,10 +4,47 @@ import { getSessionUser } from '@/lib/auth/session';
 import { hasPermission, PERMISSIONS } from '@/lib/rbac/permissions';
 import { recordAuditLog } from '@/lib/audit/logger';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const user = await getSessionUser(req);
+    const { searchParams } = new URL(req.url);
+
+    const search = searchParams.get('search')?.trim();
+    const priority = searchParams.get('priority')?.trim();
+    const targetAudience = searchParams.get('targetAudience')?.trim();
+    const isPublishedParam = searchParams.get('isPublished')?.trim();
+    const all = searchParams.get('all') === 'true';
+
+    const where: any = {};
+
+    if (user?.churchId) {
+      where.churchId = user.churchId;
+    }
+
+    if (!all && (!user || !hasPermission(user.roles, user.permissions, PERMISSIONS.ANNOUNCEMENTS_MANAGE))) {
+      where.isPublished = true;
+    } else if (isPublishedParam !== undefined && isPublishedParam !== null && isPublishedParam !== 'ALL') {
+      where.isPublished = isPublishedParam === 'true';
+    }
+
+    if (priority && priority !== 'ALL') {
+      where.priority = priority;
+    }
+
+    if (targetAudience && targetAudience !== 'ALL') {
+      where.targetAudience = targetAudience;
+    }
+
+    if (search) {
+      where.OR = [
+        { title: { contains: search } },
+        { content: { contains: search } },
+        { authorName: { contains: search } },
+      ];
+    }
+
     const announcements = await prisma.announcement.findMany({
-      where: { isPublished: true },
+      where,
       orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
     });
 
@@ -29,7 +66,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { title, content, imageUrl, priority, targetAudience, expireDate } = body;
+    const { title, content, imageUrl, priority, targetAudience, expireDate, isPublished = true } = body;
 
     if (!title || !content) {
       return NextResponse.json(
@@ -41,11 +78,12 @@ export async function POST(req: NextRequest) {
     const announcement = await prisma.announcement.create({
       data: {
         churchId: user.churchId,
-        title,
-        content,
-        imageUrl,
+        title: title.trim(),
+        content: content.trim(),
+        imageUrl: imageUrl?.trim() || null,
         priority: priority || 'NORMAL',
         targetAudience: targetAudience || 'EVERYONE',
+        isPublished: Boolean(isPublished),
         expireDate: expireDate ? new Date(expireDate) : undefined,
         authorName: `${user.firstName} ${user.lastName}`,
       },
@@ -58,7 +96,7 @@ export async function POST(req: NextRequest) {
       action: 'ANNOUNCEMENT_CREATED',
       entity: 'Announcement',
       entityId: announcement.id,
-      details: { title },
+      details: { title: announcement.title, priority: announcement.priority, audience: announcement.targetAudience },
       ipAddress: req.headers.get('x-forwarded-for') || '127.0.0.1',
     });
 

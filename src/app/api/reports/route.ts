@@ -15,85 +15,195 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const type = searchParams.get('type') || 'overview';
+    const startDateParam = searchParams.get('startDate')?.trim();
+    const endDateParam = searchParams.get('endDate')?.trim();
+    const campusId = searchParams.get('campusId')?.trim();
 
-    // 1. Core KPIs
+    // Fetch Church Info
+    const church = await prisma.church.findUnique({
+      where: { id: user.churchId },
+      select: { name: true, currency: true, timezone: true },
+    });
+
+    // Build Date Filter
+    const dateWhere: any = {};
+    if (startDateParam || endDateParam) {
+      dateWhere.createdAt = {};
+      if (startDateParam) dateWhere.createdAt.gte = new Date(startDateParam);
+      if (endDateParam) {
+        const end = new Date(endDateParam);
+        end.setHours(23, 59, 59, 999);
+        dateWhere.createdAt.lte = end;
+      }
+    }
+
+    const memberWhere: any = { churchId: user.churchId, isArchived: false };
+    if (campusId && campusId !== 'ALL') memberWhere.campusId = campusId;
+
+    const donationWhere: any = { churchId: user.churchId, status: 'COMPLETED', ...dateWhere };
+    const attendanceWhere: any = { churchId: user.churchId };
+    if (campusId && campusId !== 'ALL') attendanceWhere.campusId = campusId;
+    if (startDateParam || endDateParam) {
+      attendanceWhere.sessionDate = {};
+      if (startDateParam) attendanceWhere.sessionDate.gte = new Date(startDateParam);
+      if (endDateParam) {
+        const end = new Date(endDateParam);
+        end.setHours(23, 59, 59, 999);
+        attendanceWhere.sessionDate.lte = end;
+      }
+    }
+
+    // Execute queries concurrently
     const [
       totalMembers,
       activeMembers,
-      totalDonations,
+      prospectMembers,
+      inactiveMembers,
+      genderStats,
+      maritalStats,
+      membershipStats,
+      totalDonationsAgg,
+      donationsCount,
+      donationsByFund,
+      fundsList,
+      recentDonations,
+      attendanceSessions,
+      totalAttendanceAgg,
       eventsCount,
       groupsCount,
       volunteersCount,
-      recentDonations,
-      recentAttendance,
-      membersByMonth,
     ] = await Promise.all([
-      prisma.member.count({ where: { churchId: user.churchId, isArchived: false } }),
-      prisma.member.count({ where: { churchId: user.churchId, membershipStatus: 'ACTIVE', isArchived: false } }),
+      prisma.member.count({ where: memberWhere }),
+      prisma.member.count({ where: { ...memberWhere, membershipStatus: 'ACTIVE' } }),
+      prisma.member.count({ where: { ...memberWhere, membershipStatus: 'PROSPECT' } }),
+      prisma.member.count({ where: { ...memberWhere, membershipStatus: 'INACTIVE' } }),
+      prisma.member.groupBy({
+        by: ['gender'],
+        where: memberWhere,
+        _count: { gender: true },
+      }),
+      prisma.member.groupBy({
+        by: ['maritalStatus'],
+        where: memberWhere,
+        _count: { maritalStatus: true },
+      }),
+      prisma.member.groupBy({
+        by: ['membershipStatus'],
+        where: memberWhere,
+        _count: { membershipStatus: true },
+      }),
       prisma.donation.aggregate({
-        where: { churchId: user.churchId, status: 'COMPLETED' },
+        where: donationWhere,
         _sum: { amount: true },
+      }),
+      prisma.donation.count({ where: donationWhere }),
+      prisma.donation.groupBy({
+        by: ['fundId'],
+        where: donationWhere,
+        _sum: { amount: true },
+        _count: { id: true },
+      }),
+      prisma.givingFund.findMany({ where: { churchId: user.churchId } }),
+      prisma.donation.findMany({
+        where: donationWhere,
+        include: { fund: true, member: true },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      }),
+      prisma.attendanceSession.findMany({
+        where: attendanceWhere,
+        include: { service: true, campus: true },
+        orderBy: { sessionDate: 'desc' },
+        take: 50,
+      }),
+      prisma.attendanceSession.aggregate({
+        where: attendanceWhere,
+        _sum: { totalCount: true, adultCount: true, childCount: true, visitorCount: true },
+        _count: { id: true },
       }),
       prisma.event.count({ where: { churchId: user.churchId } }),
       prisma.group.count({ where: { churchId: user.churchId, isActive: true } }),
       prisma.volunteerProfile.count({ where: { isActive: true } }),
-      prisma.donation.findMany({
-        where: { churchId: user.churchId, status: 'COMPLETED' },
-        include: { fund: true, member: true },
-        orderBy: { createdAt: 'desc' },
-        take: 10,
-      }),
-      prisma.attendanceSession.findMany({
-        where: { churchId: user.churchId },
-        include: { service: true },
-        orderBy: { sessionDate: 'asc' },
-        take: 12,
-      }),
-      prisma.member.findMany({
-        where: { churchId: user.churchId, isArchived: false },
-        select: { createdAt: true, membershipStatus: true },
-      }),
     ]);
 
-    // Format Attendance Trend
-    const attendanceTrend = recentAttendance.map((att) => ({
-      date: new Date(att.sessionDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      total: att.totalCount,
-      adults: att.adultCount,
-      children: att.childCount,
-      visitors: att.visitorCount,
-    }));
-
-    // Format Giving by Fund
-    const donationsByFund = await prisma.donation.groupBy({
-      by: ['fundId'],
-      where: { churchId: user.churchId, status: 'COMPLETED' },
-      _sum: { amount: true },
-    });
-
-    const funds = await prisma.givingFund.findMany();
-    const fundMap = new Map(funds.map((f) => [f.id, f.name]));
+    // Format Fund map
+    const fundMap = new Map(fundsList.map((f) => [f.id, f.name]));
+    const totalGiven = totalDonationsAgg._sum.amount || 0;
 
     const givingDistribution = donationsByFund.map((d) => ({
-      name: fundMap.get(d.fundId) || 'General',
+      fundId: d.fundId,
+      name: fundMap.get(d.fundId) || 'General Fund',
       amount: d._sum.amount || 0,
+      count: d._count.id,
+      percentage: totalGiven > 0 ? (((d._sum.amount || 0) / totalGiven) * 100).toFixed(1) : '0.0',
     }));
+
+    // Format Attendance Sessions
+    const formattedAttendanceSessions = attendanceSessions.map((att) => ({
+      id: att.id,
+      sessionDate: att.sessionDate,
+      serviceName: att.service?.name || 'Worship Service',
+      campusName: att.campus?.name || 'Main Campus',
+      adultCount: att.adultCount,
+      childCount: att.childCount,
+      visitorCount: att.visitorCount,
+      totalCount: att.totalCount,
+      topic: att.topic,
+    }));
+
+    // Format Giving Ledger
+    const givingLedger = recentDonations.map((d) => ({
+      id: d.id,
+      receiptNumber: d.receiptNumber,
+      donorName: d.member ? `${d.member.firstName} ${d.member.lastName}` : d.guestName || 'Anonymous',
+      donorEmail: d.member?.email || d.guestEmail || '-',
+      fundName: d.fund?.name || 'General Fund',
+      amount: d.amount,
+      currency: d.currency || church?.currency || 'USD',
+      paymentMethod: d.paymentMethod,
+      transactionRef: d.transactionRef,
+      status: d.status,
+      createdAt: d.createdAt,
+    }));
+
+    const totalAttendanceCount = totalAttendanceAgg._sum.totalCount || 0;
+    const totalSessionsCount = totalAttendanceAgg._count.id || 0;
+    const avgAttendance = totalSessionsCount > 0 ? Math.round(totalAttendanceCount / totalSessionsCount) : 0;
 
     return NextResponse.json({
       success: true,
       data: {
+        church: {
+          name: church?.name || 'B1 Church',
+          currency: church?.currency || 'USD',
+          timezone: church?.timezone || 'UTC',
+        },
         kpis: {
           totalMembers,
           activeMembers,
-          totalGiven: totalDonations._sum.amount || 0,
+          prospectMembers,
+          inactiveMembers,
+          totalGiven,
+          donationsCount,
+          averageDonation: donationsCount > 0 ? totalGiven / donationsCount : 0,
+          totalAttendanceCount,
+          totalSessionsCount,
+          avgAttendance,
+          adultsTotal: totalAttendanceAgg._sum.adultCount || 0,
+          childrenTotal: totalAttendanceAgg._sum.childCount || 0,
+          visitorsTotal: totalAttendanceAgg._sum.visitorCount || 0,
           eventsCount,
           groupsCount,
           volunteersCount,
         },
-        attendanceTrend,
         givingDistribution,
-        recentDonations,
+        givingLedger,
+        attendanceSessions: formattedAttendanceSessions,
+        demographics: {
+          gender: genderStats.map((g) => ({ gender: g.gender || 'UNSPECIFIED', count: g._count.gender })),
+          maritalStatus: maritalStats.map((m) => ({ status: m.maritalStatus || 'UNSPECIFIED', count: m._count.maritalStatus })),
+          membershipStatus: membershipStats.map((ms) => ({ status: ms.membershipStatus, count: ms._count.membershipStatus })),
+        },
       },
     });
   } catch (error: any) {

@@ -4,17 +4,48 @@ import { getSessionUser } from '@/lib/auth/session';
 import { hasPermission, PERMISSIONS } from '@/lib/rbac/permissions';
 import { recordAuditLog } from '@/lib/audit/logger';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const church = await prisma.church.findFirst({
+    const user = await getSessionUser(req);
+    const churchWhere = user?.churchId ? { id: user.churchId } : {};
+
+    let church = await prisma.church.findFirst({
+      where: churchWhere,
       include: {
-        campuses: true,
-        services: true,
+        campuses: { orderBy: { isMain: 'desc' } },
+        services: { orderBy: { createdAt: 'desc' } },
         siteSettings: true,
       },
     });
 
-    return NextResponse.json({ success: true, data: church });
+    if (!church) {
+      church = await prisma.church.findFirst({
+        include: {
+          campuses: { orderBy: { isMain: 'desc' } },
+          services: { orderBy: { createdAt: 'desc' } },
+          siteSettings: true,
+        },
+      });
+    }
+
+    if (!church) {
+      return NextResponse.json({ success: false, message: 'Church record not found' }, { status: 404 });
+    }
+
+    const settingsMap: Record<string, string> = {};
+    if (church.siteSettings) {
+      church.siteSettings.forEach((setting) => {
+        settingsMap[setting.settingKey] = setting.settingValue;
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        ...church,
+        settingsMap,
+      },
+    });
   } catch (error: any) {
     return NextResponse.json({ success: false, message: error.message }, { status: 500 });
   }
@@ -32,9 +63,11 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { name, motto, address, phone, email, website, currency, timezone, settings = {} } = body;
+    const { name, logoUrl, motto, address, phone, email, website, currency, timezone, settings = {} } = body;
 
-    const church = await prisma.church.findFirst();
+    const church = await prisma.church.findFirst({
+      where: { id: user.churchId },
+    });
     if (!church) {
       return NextResponse.json({ success: false, message: 'Church not found' }, { status: 404 });
     }
@@ -43,6 +76,7 @@ export async function POST(req: NextRequest) {
       where: { id: church.id },
       data: {
         name,
+        logoUrl,
         motto,
         address,
         phone,
@@ -55,20 +89,22 @@ export async function POST(req: NextRequest) {
 
     // Update individual site settings
     for (const [key, value] of Object.entries(settings)) {
-      await prisma.siteSetting.upsert({
-        where: {
-          churchId_settingKey: {
+      if (value !== undefined && value !== null) {
+        await prisma.siteSetting.upsert({
+          where: {
+            churchId_settingKey: {
+              churchId: church.id,
+              settingKey: key,
+            },
+          },
+          update: { settingValue: String(value) },
+          create: {
             churchId: church.id,
             settingKey: key,
+            settingValue: String(value),
           },
-        },
-        update: { settingValue: String(value) },
-        create: {
-          churchId: church.id,
-          settingKey: key,
-          settingValue: String(value),
-        },
-      });
+        });
+      }
     }
 
     await recordAuditLog({
@@ -78,7 +114,7 @@ export async function POST(req: NextRequest) {
       action: 'CHURCH_SETTINGS_UPDATED',
       entity: 'Church',
       entityId: church.id,
-      details: { name: updated.name },
+      details: { name: updated.name, settingsCount: Object.keys(settings).length },
       ipAddress: req.headers.get('x-forwarded-for') || '127.0.0.1',
     });
 
@@ -91,3 +127,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, message: error.message }, { status: 500 });
   }
 }
+

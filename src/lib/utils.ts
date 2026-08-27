@@ -6,10 +6,24 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatCurrency(amount: number, currency: string = 'USD'): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency,
-  }).format(amount);
+  const code = (currency || 'USD').toUpperCase();
+  try {
+    if (code === 'TZS') {
+      return `TSh ${amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+    }
+    if (code === 'KES') {
+      return `KSh ${amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+    }
+    if (code === 'UGX') {
+      return `USh ${amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+    }
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: code,
+    }).format(amount);
+  } catch {
+    return `${code} ${amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+  }
 }
 
 export function formatDate(date: Date | string | null | undefined): string {

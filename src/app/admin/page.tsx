@@ -222,7 +222,7 @@ export default function AdminDashboardPage() {
                   </td>
                   <td style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)' }}>{formatDate(don.createdAt)}</td>
                   <td style={{ padding: '0.875rem 1rem', textAlign: 'right', fontWeight: 800, color: 'var(--brand-primary)' }}>
-                    {formatCurrency(don.amount)}
+                    {formatCurrency(don.amount, don.currency)}
                   </td>
                 </tr>
               ))}

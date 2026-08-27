@@ -1,24 +1,54 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth/session';
+import { hasPermission, PERMISSIONS } from '@/lib/rbac/permissions';
+import { recordAuditLog } from '@/lib/audit/logger';
 
 export async function GET(req: NextRequest) {
   try {
     const user = await getSessionUser(req);
     const { searchParams } = new URL(req.url);
-    const category = searchParams.get('category');
+
+    const category = searchParams.get('category')?.trim();
+    const status = searchParams.get('status')?.trim();
+    const visibility = searchParams.get('visibility')?.trim();
+    const search = searchParams.get('search')?.trim();
     const my = searchParams.get('my') === 'true';
+    const all = searchParams.get('all') === 'true';
 
-    const where: any = {
-      status: { in: ['PENDING', 'PRAYING', 'ANSWERED'] },
-    };
+    const where: any = {};
 
-    if (category && category !== 'ALL') where.category = category;
+    if (user?.churchId) {
+      where.churchId = user.churchId;
+    }
+
+    if (status && status !== 'ALL') {
+      where.status = status;
+    } else if (!all) {
+      where.status = { in: ['PENDING', 'PRAYING', 'ANSWERED'] };
+    }
+
+    if (category && category !== 'ALL') {
+      where.category = category;
+    }
+
+    if (visibility && visibility !== 'ALL') {
+      where.visibility = visibility;
+    }
 
     if (my && user?.memberId) {
       where.memberId = user.memberId;
     } else if (!user) {
       where.visibility = 'PUBLIC';
+    }
+
+    if (search) {
+      where.OR = [
+        { title: { contains: search } },
+        { description: { contains: search } },
+        { submitterName: { contains: search } },
+        { submitterEmail: { contains: search } },
+      ];
     }
 
     const prayerRequests = await prisma.prayerRequest.findMany({
@@ -29,6 +59,7 @@ export async function GET(req: NextRequest) {
             id: true,
             firstName: true,
             lastName: true,
+            email: true,
             profilePictureUrl: true,
           },
         },
@@ -56,26 +87,39 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const church = await prisma.church.findFirst();
-    if (!church) {
+    const churchId = user?.churchId || (await prisma.church.findFirst())?.id;
+    if (!churchId) {
       return NextResponse.json({ success: false, message: 'No church found' }, { status: 404 });
     }
 
     const prayer = await prisma.prayerRequest.create({
       data: {
-        churchId: church.id,
+        churchId,
         memberId: user?.memberId || undefined,
         submitterName: isAnonymous ? 'Anonymous' : (submitterName || (user ? `${user.firstName} ${user.lastName}` : 'Guest')),
         submitterEmail: isAnonymous ? undefined : (submitterEmail || user?.email),
-        title,
-        description,
+        title: title.trim(),
+        description: description.trim(),
         category: category || 'GENERAL',
         visibility: visibility || 'PUBLIC',
         isAnonymous: Boolean(isAnonymous),
-        status: 'PRAYING',
+        status: user ? 'PRAYING' : 'PENDING',
         prayerCount: 1,
       },
     });
+
+    if (user) {
+      await recordAuditLog({
+        churchId,
+        userId: user.id,
+        userEmail: user.email,
+        action: 'PRAYER_REQUEST_SUBMITTED',
+        entity: 'PrayerRequest',
+        entityId: prayer.id,
+        details: { title: prayer.title, category: prayer.category },
+        ipAddress: req.headers.get('x-forwarded-for') || '127.0.0.1',
+      });
+    }
 
     return NextResponse.json({
       success: true,

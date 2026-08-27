@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { createAuditLog } from '@/lib/audit/logger';
+import { recordAuditLog } from '@/lib/audit/logger';
+import { NotificationService } from '@/lib/notifications/service';
 
 export async function POST(req: NextRequest) {
   try {
@@ -22,12 +23,13 @@ export async function POST(req: NextRequest) {
             { status: 'PENDING' },
           ],
         },
+        include: { fund: true, member: true },
         orderBy: { createdAt: 'desc' },
       });
 
       if (donation) {
         const newStatus = resultCode === 0 ? 'COMPLETED' : 'FAILED';
-        const updatedDonation = await prisma.donation.update({
+        await prisma.donation.update({
           where: { id: donation.id },
           data: {
             status: newStatus,
@@ -35,10 +37,10 @@ export async function POST(req: NextRequest) {
           },
         });
 
-        await createAuditLog({
+        await recordAuditLog({
           churchId: donation.churchId,
           action: 'PAYMENT_CALLBACK',
-          entityType: 'Donation',
+          entity: 'Donation',
           entityId: donation.id,
           details: {
             gateway: 'M-PESA',
@@ -48,6 +50,49 @@ export async function POST(req: NextRequest) {
             status: newStatus,
           },
         });
+
+        // Trigger Instant Device Notification upon M-Pesa Callback Confirmation
+        if (newStatus === 'COMPLETED') {
+          const donorPhone = donation.guestPhone || donation.member?.phone;
+          const donorEmail = donation.guestEmail || donation.member?.email;
+
+          if (donorPhone) {
+            await NotificationService.sendDonationConfirmationSMS({
+              to: donorPhone,
+              amount: donation.amount,
+              currency: donation.currency,
+              fundName: donation.fund?.name || 'General Fund',
+              receiptNo: donation.receiptNumber,
+              network: 'M-Pesa',
+            });
+          }
+
+          if (donorEmail && !donation.isAnonymous) {
+            const displayName = donation.isAnonymous
+              ? 'Friend'
+              : donation.guestName || (donation.member ? `${donation.member.firstName} ${donation.member.lastName}` : 'Valued Giver');
+
+            await NotificationService.sendDonationReceipt(
+              donorEmail,
+              displayName,
+              donation.amount,
+              donation.currency,
+              donation.receiptNumber
+            );
+          }
+
+          if (donation.member?.userId) {
+            await prisma.notification.create({
+              data: {
+                userId: donation.member.userId,
+                title: 'Donation Confirmed via M-Pesa',
+                message: `Your donation of ${donation.currency} ${donation.amount.toLocaleString()} to ${donation.fund?.name || 'General Fund'} was confirmed. Receipt #: ${donation.receiptNumber}.`,
+                type: 'GIVING',
+                linkUrl: '/portal/giving',
+              },
+            });
+          }
+        }
 
         return NextResponse.json({ ResponseCode: '0', ResponseDesc: 'Success' });
       }
@@ -64,6 +109,7 @@ export async function POST(req: NextRequest) {
           where: {
             OR: [{ transactionRef: txRef }, { status: 'PENDING' }],
           },
+          include: { fund: true, member: true },
           orderBy: { createdAt: 'desc' },
         });
 
@@ -76,10 +122,10 @@ export async function POST(req: NextRequest) {
             },
           });
 
-          await createAuditLog({
+          await recordAuditLog({
             churchId: donation.churchId,
             action: 'PAYMENT_CALLBACK',
-            entityType: 'Donation',
+            entity: 'Donation',
             entityId: donation.id,
             details: {
               gateway: 'STRIPE',
@@ -88,6 +134,47 @@ export async function POST(req: NextRequest) {
               status: 'COMPLETED',
             },
           });
+
+          // Trigger Instant Device Notification upon Stripe Webhook Confirmation
+          const donorPhone = donation.guestPhone || donation.member?.phone;
+          const donorEmail = donation.guestEmail || donation.member?.email;
+
+          if (donorPhone) {
+            await NotificationService.sendDonationConfirmationSMS({
+              to: donorPhone,
+              amount: donation.amount,
+              currency: donation.currency,
+              fundName: donation.fund?.name || 'General Fund',
+              receiptNo: donation.receiptNumber,
+              network: 'Stripe Card',
+            });
+          }
+
+          if (donorEmail && !donation.isAnonymous) {
+            const displayName = donation.isAnonymous
+              ? 'Friend'
+              : donation.guestName || (donation.member ? `${donation.member.firstName} ${donation.member.lastName}` : 'Valued Giver');
+
+            await NotificationService.sendDonationReceipt(
+              donorEmail,
+              displayName,
+              donation.amount,
+              donation.currency,
+              donation.receiptNumber
+            );
+          }
+
+          if (donation.member?.userId) {
+            await prisma.notification.create({
+              data: {
+                userId: donation.member.userId,
+                title: 'Donation Confirmed via Card',
+                message: `Your donation of ${donation.currency} ${donation.amount.toLocaleString()} to ${donation.fund?.name || 'General Fund'} was confirmed. Receipt #: ${donation.receiptNumber}.`,
+                type: 'GIVING',
+                linkUrl: '/portal/giving',
+              },
+            });
+          }
         }
       }
       return NextResponse.json({ received: true });

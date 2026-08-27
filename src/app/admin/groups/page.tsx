@@ -133,10 +133,10 @@ export default function AdminGroupsPage() {
               ]}
             />
             <Input
-              label="Max Capacity"
+              label="Max Members"
               type="number"
-              value={formData.maxCapacity}
-              onChange={(e) => setFormData({ ...formData, maxCapacity: Number(e.target.value) })}
+              value={formData.maxMembers}
+              onChange={(e) => setFormData({ ...formData, maxMembers: Number(e.target.value) })}
             />
           </div>
 

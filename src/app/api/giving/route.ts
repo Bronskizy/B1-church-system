@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth/session';
 import { getPaymentGateway } from '@/lib/payment/factory';
 import { PaymentProvider, MobileMoneyProvider } from '@/lib/payment/types';
 import { recordAuditLog } from '@/lib/audit/logger';
+import { NotificationService } from '@/lib/notifications/service';
 
 export async function GET(req: NextRequest) {
   try {
@@ -22,7 +23,11 @@ export async function GET(req: NextRequest) {
     });
 
     let donations: any[] = [];
-    let stats = { totalGiven: 0, count: 0 };
+    let stats: { totalGiven: number; count: number; totalsByCurrency: Array<{ currency: string; totalGiven: number; count: number }> } = {
+      totalGiven: 0,
+      count: 0,
+      totalsByCurrency: [],
+    };
 
     if (user) {
       const where: any = { churchId: user.churchId };
@@ -58,9 +63,23 @@ export async function GET(req: NextRequest) {
         _count: { id: true },
       });
 
+      const totalsByCurrencyRaw = await prisma.donation.groupBy({
+        by: ['currency'],
+        where: { ...where, status: 'COMPLETED' },
+        _sum: { amount: true },
+        _count: { id: true },
+      });
+
+      const totalsByCurrency = totalsByCurrencyRaw.map((t) => ({
+        currency: t.currency || 'USD',
+        totalGiven: t._sum.amount || 0,
+        count: t._count.id || 0,
+      }));
+
       stats = {
         totalGiven: aggregate._sum.amount || 0,
         count: aggregate._count.id || 0,
+        totalsByCurrency,
       };
     }
 
@@ -134,7 +153,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Record completed donation in database
+    // Record donation in database
     const donation = await prisma.donation.create({
       data: {
         churchId: church.id,
@@ -159,6 +178,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    // Record audit log
     await recordAuditLog({
       churchId: church.id,
       userId: user?.id,
@@ -168,11 +188,54 @@ export async function POST(req: NextRequest) {
       entityId: donation.id,
       details: {
         amount: donation.amount,
+        currency: donation.currency,
         fund: donation.fund.name,
         receiptNumber: donation.receiptNumber,
       },
       ipAddress: req.headers.get('x-forwarded-for') || '127.0.0.1',
     });
+
+    // Dispatch Instant Notifications upon Payment Confirmation
+    if (donation.status === 'COMPLETED') {
+      const recipientEmail = isAnonymous ? undefined : (donorEmail || user?.email);
+
+      // 1. Instant Device SMS Alert
+      if (donorPhone) {
+        await NotificationService.sendDonationConfirmationSMS({
+          to: donorPhone,
+          amount: donation.amount,
+          currency: donation.currency,
+          fundName: donation.fund.name,
+          receiptNo: donation.receiptNumber,
+          network: mobileNetwork || paymentGateway,
+        });
+      }
+
+      // 2. Instant Email Receipt
+      if (recipientEmail) {
+        const displayName = isAnonymous ? 'Friend' : (donorName || (user ? `${user.firstName} ${user.lastName}` : 'Valued Giver'));
+        await NotificationService.sendDonationReceipt(
+          recipientEmail,
+          displayName,
+          donation.amount,
+          donation.currency,
+          donation.receiptNumber
+        );
+      }
+
+      // 3. In-App Notification Record for Logged-In User
+      if (user?.id) {
+        await prisma.notification.create({
+          data: {
+            userId: user.id,
+            title: 'Donation Confirmed',
+            message: `Your donation of ${donation.currency} ${donation.amount.toLocaleString()} to ${donation.fund.name} was successfully received. Receipt #: ${donation.receiptNumber}.`,
+            type: 'GIVING',
+            linkUrl: '/portal/giving',
+          },
+        });
+      }
+    }
 
     return NextResponse.json({
       success: true,

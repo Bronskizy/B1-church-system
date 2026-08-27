@@ -26,4 +26,4 @@ pnpm-debug.log*
 
 # OS
 .DS_Store
-Thumbs.db
+Thumbs.dbprisma/dev.db

@@ -89,7 +89,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               animation: 'fadeIn 0.2s ease-out',
             }}
           >
-            <div style={{ shrink: 0, marginTop: '0.125rem' }}>{icons[toast.type]}</div>
+            <div style={{ flexShrink: 0, marginTop: '0.125rem' }}>{icons[toast.type]}</div>
             <div style={{ flex: 1 }}>
               <h5 style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                 {toast.title}

@@ -94,4 +94,21 @@ export class NotificationService {
       `,
     });
   }
+
+  static async sendDonationConfirmationSMS(params: {
+    to: string;
+    amount: number;
+    currency: string;
+    fundName: string;
+    receiptNo: string;
+    network?: string;
+  }) {
+    const currSymbol = params.currency.toUpperCase() === 'TZS' ? 'TSh' : (params.currency.toUpperCase() === 'KES' ? 'KSh' : params.currency);
+    const formattedAmount = `${currSymbol} ${params.amount.toLocaleString()}`;
+    const gatewayText = params.network ? ` via ${params.network}` : '';
+    return this.sendSMS({
+      to: params.to,
+      message: `[B1 Church] Confirmed! Donation of ${formattedAmount} to ${params.fundName}${gatewayText} received. Receipt #: ${params.receiptNo}. Thank you for your support!`,
+    });
+  }
 }

@@ -18,7 +18,8 @@ export default function AdminGivingPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [formData, setFormData] = useState({
     fundId: '',
-    amount: 100,
+    amount: 10000,
+    currency: 'TZS',
     donorName: '',
     donorEmail: '',
     paymentMethod: 'CASH',
@@ -75,7 +76,8 @@ export default function AdminGivingPage() {
   const handleExportCsv = () => {
     const csvContent = convertToCsv(givingData?.donations || [], [
       { key: 'receiptNumber', label: 'Receipt #' },
-      { key: 'amount', label: 'Amount', format: (v) => `$${v}` },
+      { key: 'currency', label: 'Currency', format: (v) => v || 'USD' },
+      { key: 'amount', label: 'Amount', format: (v, item) => `${item?.currency || 'USD'} ${v}` },
       { key: 'fund.name', label: 'Fund' },
       { key: 'paymentMethod', label: 'Method' },
       { key: 'paymentGateway', label: 'Gateway' },
@@ -120,7 +122,11 @@ export default function AdminGivingPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.25rem' }}>
         <StatCard
           title="Total Contributions (YTD)"
-          value={formatCurrency(givingData?.stats?.totalGiven || 0)}
+          value={
+            givingData?.stats?.totalsByCurrency?.length > 0
+              ? givingData.stats.totalsByCurrency.map((item: any) => formatCurrency(item.totalGiven, item.currency)).join(' • ')
+              : formatCurrency(givingData?.stats?.totalGiven || 0)
+          }
           icon={<DollarSign size={20} />}
           subtitle="Processed volume"
         />
@@ -159,7 +165,7 @@ export default function AdminGivingPage() {
                   </td>
                   <td style={{ padding: '1rem', color: 'var(--text-muted)' }}>{formatDate(don.createdAt)}</td>
                   <td style={{ padding: '1rem', textAlign: 'right', fontWeight: 800, color: 'var(--brand-primary)', fontSize: '1rem' }}>
-                    {formatCurrency(don.amount)}
+                    {formatCurrency(don.amount, don.currency)}
                   </td>
                 </tr>
               ))}
@@ -171,19 +177,39 @@ export default function AdminGivingPage() {
       {/* Manual Entry Modal */}
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="Record Manual Gift (Cash / Check)" maxWidth="md">
         <form onSubmit={handleManualEntry}>
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{ fontSize: '0.875rem', fontWeight: 600, display: 'block', marginBottom: '0.5rem' }}>
-              Fund *
-            </label>
-            <Select
-              value={formData.fundId}
-              onChange={(e) => setFormData({ ...formData, fundId: e.target.value })}
-              options={givingData?.funds?.map((f: any) => ({ value: f.id, label: f.name })) || []}
-            />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1rem' }}>
+            <div>
+              <label style={{ fontSize: '0.875rem', fontWeight: 600, display: 'block', marginBottom: '0.5rem' }}>
+                Currency *
+              </label>
+              <Select
+                value={formData.currency}
+                onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
+                options={[
+                  { value: 'TZS', label: 'TZS - Tanzanian Shilling' },
+                  { value: 'USD', label: 'USD - US Dollar' },
+                  { value: 'KES', label: 'KES - Kenyan Shilling' },
+                  { value: 'UGX', label: 'UGX - Ugandan Shilling' },
+                  { value: 'EUR', label: 'EUR - Euro' },
+                  { value: 'GBP', label: 'GBP - British Pound' },
+                ]}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.875rem', fontWeight: 600, display: 'block', marginBottom: '0.5rem' }}>
+                Fund *
+              </label>
+              <Select
+                value={formData.fundId}
+                onChange={(e) => setFormData({ ...formData, fundId: e.target.value })}
+                options={givingData?.funds?.map((f: any) => ({ value: f.id, label: f.name })) || []}
+              />
+            </div>
           </div>
 
           <Input
-            label="Donation Amount ($) *"
+            label={`Donation Amount (${formData.currency}) *`}
             type="number"
             min="1"
             value={formData.amount}

@@ -5,10 +5,11 @@ export type MobileMoneyProvider = 'MPESA' | 'TIGO_PESA' | 'AIRTEL_MONEY' | 'HALO
 export interface ChargeRequest {
   amount: number;
   currency: string;
-  fundId: string;
-  donorName: string;
-  donorEmail: string;
+  fundId?: string;
+  donorName?: string;
+  donorEmail?: string;
   donorPhone?: string;
+  paymentMethod?: string;
   description?: string;
   metadata?: Record<string, any>;
   // For mobile money
